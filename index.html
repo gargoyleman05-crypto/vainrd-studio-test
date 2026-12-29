@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vainrd Studio — Phone Test</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#070b14;color:#e8eef8;font-family:system-ui,sans-serif;overflow:hidden}
+#scene{position:fixed;inset:0}canvas{display:block;touch-action:none}
+.glass{position:fixed;background:rgba(10,16,28,.72);backdrop-filter:blur(14px);border:1px solid rgba(212,175,55,.45);border-radius:16px;padding:10px 14px}
+#title{top:calc(12px + env(safe-area-inset-top));left:12px}
+#title b{letter-spacing:.18em;color:#d4af37}#title small{display:block;opacity:.75;margin-top:2px}
+#exit{top:calc(12px + env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:50%;font-size:20px;color:#fff;cursor:pointer}
+#dock{left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;max-width:96vw;overflow-x:auto}
+button{background:#14213a;color:#e8eef8;border:1px solid #2b3f63;border-radius:12px;padding:10px 14px;font-size:15px;white-space:nowrap}
+button.on{background:#d4af37;color:#111;border-color:#d4af37;font-weight:700}
+#note{left:12px;bottom:calc(76px + env(safe-area-inset-bottom));font-size:13px;opacity:.9;max-width:78vw}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div id="scene"></div>
+<div class="glass" id="title"><b>VAINRD STUDIO</b><small>Phone test · preview only · no save editing</small></div>
+<button class="glass" id="exit" aria-label="Exit studio">✕</button>
+<div class="glass" id="note">Drag to orbit · pinch to zoom. Garage scene test — car/character models plug in here once the Studio build lands.</div>
+<div class="glass" id="dock">
+<button data-cam="hero" class="on">Hero</button><button data-cam="front">Front</button>
+<button data-cam="side">Side</button><button data-cam="top">Top</button><button id="photo">📸 Photo</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;
+document.getElementById('scene').appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x070b14);
+scene.fog=new THREE.Fog(0x070b14,18,42);
+const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.52;controls.minDistance=3;controls.maxDistance=20;
+scene.add(new THREE.HemisphereLight(0xbfd4ff,0x1a1408,.9));
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(6,10,4);key.castShadow=true;scene.add(key);
+const rim=new THREE.PointLight(0x22d3ee,18,20);rim.position.set(-6,3,-6);scene.add(rim);
+const gold=new THREE.PointLight(0xd4af37,12,16);gold.position.set(5,2,-4);scene.add(gold);
+// placeholder plinth where car/character model will stand
+const plinth=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.6,.18,48),
+ new THREE.MeshPhysicalMaterial({color:0x111827,metalness:.6,roughness:.25,clearcoat:1}));
+plinth.position.y=.09;plinth.receiveShadow=true;scene.add(plinth);
+new GLTFLoader().load('assets/vainrd-garage.glb',g=>{scene.add(g.scene);
+ g.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});},
+ undefined,e=>{document.getElementById('note').textContent='Garage failed to load: '+e.message});
+const cams={hero:[7,3.2,8],front:[0,1.6,10],side:[10,1.8,0],top:[0,13,.01]};
+function setCam(n){camera.position.set(...cams[n]);controls.target.set(0,1,0);
+ document.querySelectorAll('[data-cam]').forEach(b=>b.classList.toggle('on',b.dataset.cam===n))}
+document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>setCam(b.dataset.cam));
+setCam('hero');
+document.getElementById('exit').onclick=()=>{document.getElementById('note').textContent='Exit tapped — in Vainrd this returns to the editor.'};
+document.getElementById('photo').onclick=()=>{renderer.render(scene,camera);
+ const a=document.createElement('a');a.download='vainrd-studio.png';a.href=renderer.domElement.toDataURL('image/png');a.click()};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
+</script></body></html>
